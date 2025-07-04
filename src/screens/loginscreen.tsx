@@ -1,6 +1,13 @@
-// src/screens/LoginScreen.tsx
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, Button, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  Button,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../AppNavigator';
@@ -10,17 +17,15 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(true); // true initially to block UI
+  const [loading, setLoading] = useState(true); // Block UI while checking login
 
-  // ✅ Auto-redirect if already logged in
+  // ✅ On load: check if user is already logged in
   useEffect(() => {
     const checkLoginStatus = async () => {
-      const token = await AsyncStorage.getItem('api_token');
-      if (token) {
-        // ✅ Already logged in — go to MainScreen
+      const loginFlag = await AsyncStorage.getItem('login_flag');
+      if (loginFlag === 'true') {
         navigation.replace('Main');
       } else {
-        // Not logged in — show login screen
         setLoading(false);
       }
     };
@@ -28,62 +33,61 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
     checkLoginStatus();
   }, []);
 
-const handleLogin = async () => {
-  if (!email || !password) {
-    Alert.alert('Validation Error', 'Please enter both email and password');
-    return;
-  }
-
-  setLoading(true);
-
-  try {
-    const response = await fetch(
-      'https://phed.sunandainternational.org/api/sajal-gram-login',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: email,
-          password: password,
-        }),
-      }
-    );
-
-    const data = await response.json();
-    console.log('API Response:', data); // 👈 Debug in console
-
-    if (data?.resCode === 200 && data?.success === 'true') {
-      const userData = data.data;
-
-      await AsyncStorage.setItem('api_token', userData.api_token);
-      await AsyncStorage.setItem('email', userData.email);
-      await AsyncStorage.setItem('name', userData.name);
-      await AsyncStorage.setItem('user_type', userData.user_type);
-      await AsyncStorage.setItem('lab_code', userData.lab_code);
-      
-      console.log('Saved api_token:', userData.api_token);
-      console.log('Saved email:', userData.email);
-      console.log('Saved name:', userData.name);
-      console.log('Saved user_type:', userData.user_type);
-      console.log('Saved lab_code:', userData.lab_code);
-
-      navigation.replace('Main');
-    } else {
-      // ✅ Show the exact error message from API
-      Alert.alert('Login Failed', data?.message || 'Unexpected error occurred.');
+  // ✅ Handle login
+  const handleLogin = async () => {
+    if (!email || !password) {
+      Alert.alert('Validation Error', 'Please enter both email and password');
+      return;
     }
-  } catch (error: any) {
-    console.error('Network error:', error);
-    Alert.alert('Network Error', error?.message || 'Could not connect to the server.');
-  } finally {
-    setLoading(false);
-  }
-};
 
+    setLoading(true);
 
-  // ✅ Show full-screen loader while checking token
+    try {
+      const response = await fetch(
+        'https://phed.sunandainternational.org/api/sajal-gram-login',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        }
+      );
+
+      const data = await response.json();
+      console.log('API Response:', data);
+
+      if (data?.resCode === 200 && data?.success === 'true') {
+        const userData = data.data;
+
+        // ✅ Store user data (similar to Java SharedPreferences)
+        await AsyncStorage.multiSet([
+          ['api_token', userData.api_token || ''],
+          ['email', userData.email || ''],
+          ['name', userData.name || ''],
+          ['user_type', userData.user_type || ''],
+          ['lab_code', userData.lab_code || ''],
+          ['password_text', userData.password_text || ''],
+          ['user_id', userData._id || ''],
+          ['ID', String(userData.ID || '')],
+          ['is_active', userData.is_active || ''],
+          ['user_name', userData.user_name || ''],
+          ['dist_code', String(userData.dist_code || '')],
+          ['login_flag', 'true'],
+        ]);
+
+        console.log('✅ User data saved successfully');
+        Alert.alert('Login Successful');
+        navigation.replace('Main');
+      } else {
+        Alert.alert('Login Failed', data?.message || 'Unexpected error occurred.');
+      }
+    } catch (error: any) {
+      console.error('Network error:', error);
+      Alert.alert('Network Error', error?.message || 'Could not connect to server.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <View style={styles.centered}>

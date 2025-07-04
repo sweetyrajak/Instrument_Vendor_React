@@ -117,3 +117,6 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+// 👇 This should be the very last line of the file
+apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"
