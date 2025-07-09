@@ -1,23 +1,98 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Button, Alert, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Alert,
+  TouchableOpacity,
+  ActivityIndicator,
+  FlatList,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../AppNavigator';
-import Ionicons from 'react-native-vector-icons/Ionicons'; // ✅ Correct
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import axios from 'axios';
+import NetInfo from '@react-native-community/netinfo';
+
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Main'>;
 
+type Instrument = {
+  _id: string;
+  instrument_name: string;
+  instrument_make: string;
+  fault_description: string;
+  status: string;
+  ticket_date: string;
+  ticket_no: string;
+};
+
 const MainScreen: React.FC<Props> = ({ navigation }) => {
   const [user_name, setUserName] = useState('');
+  const [lab_name, setLabName] = useState('');
+  const [lab_code, setLabCode] = useState('');
+  const [dist_code, setDistCode] = useState('');
+  const [instruments, setInstruments] = useState<Instrument[]>([]);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const fetchUserData = async () => {
       const name = await AsyncStorage.getItem('user_name');
+      const labname = await AsyncStorage.getItem('name');
+      const labCode = await AsyncStorage.getItem('lab_code');
+      const distCode = await AsyncStorage.getItem('dist_code');
+
+      setLabName(labname || 'Name');
       setUserName(name || 'UserName');
+      setLabCode(labCode || '');
+      setDistCode(distCode || '');
+
+      console.log('Lab Code:', labCode);
+      console.log('District Code:', distCode);
+
+      if (labCode && distCode) {
+        fetchInstrumentList(labCode, distCode);
+      }
     };
 
     fetchUserData();
   }, []);
+
+const fetchInstrumentList = async (lab: string, dist: string) => {
+  setLoading(true);
+  try {
+    const netState = await NetInfo.fetch();
+    if (!netState.isConnected) {
+      Alert.alert('No Internet', 'Please turn on your internet connection and try again.');
+      setLoading(false);
+      return;
+    }
+
+    const response = await axios.post(
+      'https://phed.sunandainternational.org/api/get-fault-instrument-list',
+      {
+        lab_code: lab,
+        dist_code: dist,
+      }
+    );
+
+    const { success, data } = response.data;
+
+    if (success && Array.isArray(data)) {
+      setInstruments(data);
+    } else {
+      setInstruments([]);
+      Alert.alert('No Data', 'No instrument data found.');
+    }
+  } catch (error) {
+    console.error(error);
+    Alert.alert('Error', 'Unable to fetch instrument list.');
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const handleLogout = async () => {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
@@ -32,35 +107,78 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
     ]);
   };
 
+  const renderItem = ({ item }: { item: Instrument }) => (
+    <View style={styles.card}>
+      <View style={styles.cardHeader}>
+        <Text style={styles.cardTitle}>Ticket No.-{item.ticket_no}</Text>
+        <Text style={styles.cardDate}>{item.ticket_date}</Text>
+      </View>
+
+      <Text style={styles.labnametext}>{lab_name}</Text>
+
+      <View style={styles.cardContent}>
+        <Text style={styles.cardLabel}>Instrument: {item.instrument_name}</Text>
+
+        <Text style={styles.cardLabel}>Fault Description:</Text>
+        <Text style={styles.cardValue}>{item.fault_description}</Text>
+
+      
+      </View>
+
+      <View style={styles.cardFooter}>
+        <Text
+          style={[
+            styles.cardStatus,
+            item.status === 'Submitted' ? styles.green : styles.red,
+          ]}
+        >
+          {item.status}
+        </Text>
+      </View>
+    </View>
+  );
+
+
+
   return (
     <View style={styles.container}>
       {/* Toolbar */}
       <View style={styles.toolbar}>
-        {/* <Text style={styles.toolbarTitle}>Select Instruments</Text> */}
-        <Text style={styles.title}>User : {user_name}</Text>
+        <Text style={styles.title}>{user_name}</Text>
 
-          <TouchableOpacity>
-            <Ionicons name="sync-circle" size={32} color="black" />
-
+        <View style={styles.toolbarRight}>
+          <TouchableOpacity onPress={() => fetchInstrumentList(lab_code, dist_code)}>
+            <Ionicons name="sync-circle" size={38} color="#f9AA33" style={styles.iconSpacing} />
           </TouchableOpacity>
 
-        <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
+          <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Body */}
       <View style={styles.content}>
-         <TouchableOpacity style={styles.RaiseTicketBtn}  onPress={() => navigation.navigate('Create')}>
+        <TouchableOpacity
+          style={styles.RaiseTicketBtn}
+          onPress={() => navigation.navigate('Create')}
+        >
           <Text style={styles.RaiseTicketText}>Raise Ticket</Text>
         </TouchableOpacity>
-       
-         
-      </View>
-      <View style={styles.content}>
 
-        
-       
+        {/* Instrument List */}
+        {loading ? (
+          <ActivityIndicator size="large" color="#344955" style={{ marginTop: 20 }} />
+        ) : instruments.length > 0 ? (
+          <FlatList
+            data={instruments}
+            keyExtractor={(item) => item._id}
+            renderItem={renderItem}
+            contentContainerStyle={{ paddingVertical: 10 }}
+          />
+        ) : (
+          <Text style={{ marginTop: 20, textAlign: 'center' }}>No instrument data available.</Text>
+        )}
       </View>
     </View>
   );
@@ -74,44 +192,142 @@ const styles = StyleSheet.create({
   },
   toolbar: {
     flexDirection: 'row',
-    backgroundColor: '#f2f2f2',
+    backgroundColor: '#344955',
     padding: 14,
     alignItems: 'center',
     justifyContent: 'space-between',
-    elevation: 4, // for shadow on Android
-  },
-  toolbarTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    elevation: 4,
   },
   logoutButton: {
-    backgroundColor: '#ff4444',
+    backgroundColor: '#f9AA33',
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 5,
   },
   logoutText: {
-    color: '#fff',
-    fontWeight: '300',
-  },
-  content: {
-    padding: 12,
-
+    color: '#232F34',
   },
   title: {
     fontSize: 14,
+    color: '#ffffff',
+  },
+  content: {
+    padding: 12,
+    flex: 1,
   },
   RaiseTicketBtn: {
-  backgroundColor: '#007bff',
-  paddingVertical: 5,
-  paddingHorizontal: 10,
-  borderRadius: 5,
-  alignSelf: 'flex-start', // this ensures it stays to the left
-  marginTop: 10,
+    backgroundColor: '#344955',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 5,
+    alignSelf: 'flex-end',
+    marginTop: 10,
   },
   RaiseTicketText: {
-  color: '#fff',
-  fontWeight: 'bold', // Better visibility
+    color: '#ffffff',
   },
+  toolbarRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  iconSpacing: {
+    marginRight: 10,
+  },
+  item: {
+    backgroundColor: '#f1f1f1',
+    marginBottom: 10,
+    padding: 12,
+    borderRadius: 6,
+  },
+  itemTitle: {
+    fontWeight: 'bold',
+    fontSize: 16,
+    marginBottom: 4,
+  },
+  status: {
+    marginTop: 4,
+    fontWeight: 'bold',
+  },
+
+  card: {
+  backgroundColor: '#ffffff',
+  borderRadius: 12,
+  padding: 16,
+  marginVertical: 8,
+  marginHorizontal: 4,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 1 },
+  shadowOpacity: 0.1,
+  shadowRadius: 4,
+  elevation: 3,
+  borderLeftWidth: 5,
+  borderLeftColor: '#f9AA33',
+},
+
+cardHeader: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: 10,
+},
+
+cardTitle: {
+  fontSize: 16,
+  fontWeight: 'bold',
+  color: '#344955',
+},
+
+cardDate: {
+  fontSize: 12,
+  color: '#888',
+},
+
+cardContent: {
+  marginBottom: 12,
+},
+
+cardLabel: {
+  fontSize: 13,
+  fontWeight: '600',
+  color: '#666',
+  marginTop: 6,
+},
+
+cardValue: {
+  fontSize: 14,
+  color: '#232F34',
+},
+
+cardFooter: {
+  flexDirection: 'row',
+  justifyContent: 'flex-end',
+  marginTop: 10,
+},
+
+cardStatus: {
+  fontSize: 13,
+  fontWeight: 'bold',
+  paddingVertical: 4,
+  paddingHorizontal: 10,
+  borderRadius: 15,
+  overflow: 'hidden',
+},
+
+green: {
+  backgroundColor: '#e0f7e9',
+  color: '#2e7d32',
+},
+
+red: {
+  backgroundColor: '#fdecea',
+  color: '#c62828',
+},
+
+labnametext: {
+  fontSize: 15,
+  fontWeight: '600',
+  color: '#f9AA33',
+  marginTop: 6,
+},
 
 });
