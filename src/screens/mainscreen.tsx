@@ -94,7 +94,8 @@ const fetchInstrumentList = async (lab: string, dist: string) => {
 };
 
 
-  const handleLogout = async () => {
+const handleLogout = async () => {
+  setTimeout(() => {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -105,7 +106,9 @@ const fetchInstrumentList = async (lab: string, dist: string) => {
         },
       },
     ]);
-  };
+  }, 100);
+};
+
 
   const renderItem = ({ item }: { item: Instrument }) => (
     <View style={styles.card}>
@@ -151,9 +154,18 @@ const fetchInstrumentList = async (lab: string, dist: string) => {
             <Ionicons name="sync-circle" size={38} color="#f9AA33" style={styles.iconSpacing} />
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
+          <TouchableOpacity
+            onPress={() => {
+              console.log('Logout button pressed');
+              handleLogout();
+            }}
+            style={styles.logoutButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
             <Text style={styles.logoutText}>Logout</Text>
           </TouchableOpacity>
+
+
         </View>
       </View>
 
@@ -198,12 +210,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     elevation: 4,
   },
-  logoutButton: {
-    backgroundColor: '#f9AA33',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 5,
-  },
+logoutButton: {
+  backgroundColor: '#f9AA33',
+  paddingVertical: 6,
+  paddingHorizontal: 12,
+  borderRadius: 5,
+  zIndex: 2, // ✅ ensure visibility and clickability
+},
+
   logoutText: {
     color: '#232F34',
   },
