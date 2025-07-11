@@ -1,11 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Alert, TouchableOpacity, ActivityIndicator, FlatList } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Alert,
+  TouchableOpacity,
+  ActivityIndicator,
+  FlatList,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../AppNavigator';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import axios from 'axios';
 import NetInfo from '@react-native-community/netinfo';
+
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Main'>;
 
@@ -112,6 +121,8 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
+
+
   const handleLogout = async () => {
     setTimeout(() => {
       Alert.alert('Logout', 'Are you sure you want to logout?', [
@@ -126,6 +137,7 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
       ]);
     }, 100);
   };
+
 
   const renderItem = ({ item }: { item: Instrument }) => {
     const { days, color, label } = calculateDays(item.ticket_date);
@@ -176,6 +188,9 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
       </View>
     );
   };
+
+
+
 
   return (
     <View style={styles.container}>
@@ -308,7 +323,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
-    borderLeftWidth: 5,
+    borderLeftWidth: 4,
     borderLeftColor: '#f9AA33',
   },
 
