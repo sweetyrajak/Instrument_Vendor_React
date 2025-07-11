@@ -1,20 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Alert,
-  TouchableOpacity,
-  ActivityIndicator,
-  FlatList,
-} from 'react-native';
+import { View, Text, StyleSheet, Alert, TouchableOpacity, ActivityIndicator, FlatList } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../AppNavigator';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import axios from 'axios';
 import NetInfo from '@react-native-community/netinfo';
-
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Main'>;
 
@@ -59,89 +50,132 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
     fetchUserData();
   }, []);
 
-const fetchInstrumentList = async (lab: string, dist: string) => {
-  setLoading(true);
-  try {
-    const netState = await NetInfo.fetch();
-    if (!netState.isConnected) {
-      Alert.alert('No Internet', 'Please turn on your internet connection and try again.');
-      setLoading(false);
-      return;
-    }
-
-    const response = await axios.post(
-      'https://phed.sunandainternational.org/api/get-fault-instrument-list',
-      {
-        lab_code: lab,
-        dist_code: dist,
+  const fetchInstrumentList = async (lab: string, dist: string) => {
+    setLoading(true);
+    try {
+      const netState = await NetInfo.fetch();
+      if (!netState.isConnected) {
+        Alert.alert('No Internet', 'Please turn on your internet connection and try again.');
+        setLoading(false);
+        return;
       }
-    );
 
-    const { success, data } = response.data;
+      const response = await axios.post(
+        'https://phed.sunandainternational.org/api/get-fault-instrument-list',
+        {
+          lab_code: lab,
+          dist_code: dist,
+        }
+      );
 
-    if (success && Array.isArray(data)) {
-      setInstruments(data);
-    } else {
-      setInstruments([]);
-      Alert.alert('No Data', 'No instrument data found.');
+      const { success, data } = response.data;
+
+      if (success && Array.isArray(data)) {
+        setInstruments(data);
+      } else {
+        setInstruments([]);
+        Alert.alert('No Data', 'No instrument data found.');
+      }
+    } catch (error) {
+      console.error(error);
+      Alert.alert('Error', 'Unable to fetch instrument list.');
+    } finally {
+      setLoading(false);
     }
-  } catch (error) {
-    console.error(error);
-    Alert.alert('Error', 'Unable to fetch instrument list.');
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
+  const calculateDays = (startDateString: string): { days: number, color: string, label: string } => {
+    try {
+      const startDate = new Date(startDateString);
+      const now = new Date();
 
-const handleLogout = async () => {
-  setTimeout(() => {
-    Alert.alert('Logout', 'Are you sure you want to logout?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Logout',
-        onPress: async () => {
-          await AsyncStorage.clear();
-          navigation.replace('Login');
+      const timeDiff = now.getTime() - startDate.getTime();
+      const days = Math.floor(timeDiff / (1000 * 3600 * 24)); // ms to days
+
+      let color = '';
+      if (days <= 3) color = 'green';
+      else if (days <= 10) color = 'yellow';
+      else color = 'red';
+
+      return {
+        days,
+        color,
+        label: days === 1 ? 'day' : 'days',
+      };
+    } catch (error) {
+      console.error('Error parsing date:', error);
+      return {
+        days: 0,
+        color: '',
+        label: '',
+      };
+    }
+  };
+
+  const handleLogout = async () => {
+    setTimeout(() => {
+      Alert.alert('Logout', 'Are you sure you want to logout?', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Logout',
+          onPress: async () => {
+            await AsyncStorage.clear();
+            navigation.replace('Login');
+          },
         },
-      },
-    ]);
-  }, 100);
-};
+      ]);
+    }, 100);
+  };
 
+  const renderItem = ({ item }: { item: Instrument }) => {
+    const { days, color, label } = calculateDays(item.ticket_date);
 
-  const renderItem = ({ item }: { item: Instrument }) => (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>Ticket No.-{item.ticket_no}</Text>
-        <Text style={styles.cardDate}>{item.ticket_date}</Text>
+    return (
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>Ticket No.-{item.ticket_no}</Text>
+          <Text style={styles.cardDate}>{item.ticket_date}</Text>
+        </View>
+
+        <Text style={styles.labnametext}>{lab_name}</Text>
+
+        <View style={styles.cardContent}>
+          <Text style={styles.cardLabel}>Instrument: {item.instrument_name}</Text>
+          <Text style={styles.cardLabel}>Fault Description:</Text>
+          <Text style={styles.cardValue}>{item.fault_description}</Text>
+        </View>
+
+        {item.status === 'Submitted' && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+            <Text
+              style={[
+                styles.daysCount,
+                color === 'green'
+                  ? styles.green
+                  : color === 'yellow'
+                    ? styles.yellow
+                    : styles.red,
+              ]}
+            >
+              {days}
+            </Text>
+            <Text style={styles.daysLabel}>{label}</Text>
+          </View>
+        )}
+
+        <View style={styles.cardFooter}>
+          <Text
+            style={[
+              styles.cardStatus,
+              item.status === 'Submitted' ? styles.green : styles.red,
+            ]}
+          >
+            {item.status}
+          </Text>
+        </View>
       </View>
-
-      <Text style={styles.labnametext}>{lab_name}</Text>
-
-      <View style={styles.cardContent}>
-        <Text style={styles.cardLabel}>Instrument: {item.instrument_name}</Text>
-
-        <Text style={styles.cardLabel}>Fault Description:</Text>
-        <Text style={styles.cardValue}>{item.fault_description}</Text>
-
-      
-      </View>
-
-      <View style={styles.cardFooter}>
-        <Text
-          style={[
-            styles.cardStatus,
-            item.status === 'Submitted' ? styles.green : styles.red,
-          ]}
-        >
-          {item.status}
-        </Text>
-      </View>
-    </View>
-  );
-
-
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -210,13 +244,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     elevation: 4,
   },
-logoutButton: {
-  backgroundColor: '#f9AA33',
-  paddingVertical: 6,
-  paddingHorizontal: 12,
-  borderRadius: 5,
-  zIndex: 2, // ✅ ensure visibility and clickability
-},
+  logoutButton: {
+    backgroundColor: '#f9AA33',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 5,
+    zIndex: 2, // ✅ ensure visibility and clickability
+  },
 
   logoutText: {
     color: '#232F34',
@@ -264,84 +298,104 @@ logoutButton: {
   },
 
   card: {
-  backgroundColor: '#ffffff',
-  borderRadius: 12,
-  padding: 16,
-  marginVertical: 8,
-  marginHorizontal: 4,
-  shadowColor: '#000',
-  shadowOffset: { width: 0, height: 1 },
-  shadowOpacity: 0.1,
-  shadowRadius: 4,
-  elevation: 3,
-  borderLeftWidth: 5,
-  borderLeftColor: '#f9AA33',
-},
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 16,
+    marginVertical: 8,
+    marginHorizontal: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    borderLeftWidth: 5,
+    borderLeftColor: '#f9AA33',
+  },
 
-cardHeader: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  marginBottom: 10,
-},
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
 
-cardTitle: {
-  fontSize: 16,
-  fontWeight: 'bold',
-  color: '#344955',
-},
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#344955',
+  },
 
-cardDate: {
-  fontSize: 12,
-  color: '#888',
-},
+  cardDate: {
+    fontSize: 12,
+    color: '#888',
+  },
 
-cardContent: {
-  marginBottom: 12,
-},
+  cardContent: {
+    marginBottom: 12,
+  },
 
-cardLabel: {
-  fontSize: 13,
-  fontWeight: '600',
-  color: '#666',
-  marginTop: 6,
-},
+  cardLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#666',
+    marginTop: 6,
+  },
 
-cardValue: {
-  fontSize: 14,
-  color: '#232F34',
-},
+  cardValue: {
+    fontSize: 14,
+    color: '#232F34',
+  },
 
-cardFooter: {
-  flexDirection: 'row',
-  justifyContent: 'flex-end',
-  marginTop: 10,
-},
+  cardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 10,
+  },
 
-cardStatus: {
-  fontSize: 13,
-  fontWeight: 'bold',
-  paddingVertical: 4,
-  paddingHorizontal: 10,
-  borderRadius: 15,
-  overflow: 'hidden',
-},
+  cardStatus: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 15,
+    overflow: 'hidden',
+  },
 
-green: {
-  backgroundColor: '#e0f7e9',
-  color: '#2e7d32',
-},
+  green: {
+    backgroundColor: '#e0f7e9',
+    color: '#2e7d32',
+  },
 
-red: {
-  backgroundColor: '#fdecea',
-  color: '#c62828',
-},
+  red: {
+    backgroundColor: '#fdecea',
+    color: '#c62828',
+  },
 
-labnametext: {
-  fontSize: 15,
-  fontWeight: '600',
-  color: '#f9AA33',
-  marginTop: 6,
-},
+  labnametext: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#000080',
+    marginTop: 6,
+  },
+  daysCount: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 15,
+    marginRight: 6,
+    overflow: 'hidden',
+    color: '#fff',
+  },
+
+  yellow: {
+    backgroundColor: '#FFC107',
+  },
+
+  daysLabel: {
+    fontSize: 14,
+    color: '#232F34',
+  },
+
 
 });
