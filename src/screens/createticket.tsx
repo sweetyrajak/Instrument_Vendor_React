@@ -127,15 +127,35 @@ const logSavedInstrumentFields = async () => {
 
 
 const renderItem = ({ item }: { item: Instrument }) => {
+  const goToSubmitTicket = () => {
+    navigation.navigate('Submit', {
+      instrument: item,
+    });
+  };
+
   return (
     <View style={styles.card}>
-      <View style={styles.cardContent}>
-        <Text style={styles.labnametext}>{item.Instrument_name}</Text>
-        <Text style={styles.cardLabel}>{item.Make}</Text>
+      <View style={styles.cardRow}>
+        <View style={styles.cardContentWrapper}>
+          <Text style={styles.labnametext}>
+            {item.Instrument_name}
+          </Text>
+
+          <Text style={styles.cardLabel} numberOfLines={1} ellipsizeMode="tail">
+            {item.Make}
+          </Text>
+        </View>
+
+        <TouchableOpacity onPress={goToSubmitTicket} style={styles.iconButton}>
+          <Ionicons name="arrow-forward-circle" size={28} color="#344955" />
+        </TouchableOpacity>
       </View>
     </View>
   );
 };
+
+
+
 
   return (
     <View style={styles.container}>
@@ -218,16 +238,32 @@ const styles = StyleSheet.create({
   cardContent: {
     marginBottom: 12,
   },
+labnametext: {
+  fontSize: 13,
+  fontWeight: '500',
+  color: '#000080',
+  marginTop: 6,
+  flexWrap: 'wrap', // ✅ Important for text to go to next line
+},
+
   cardLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '400',
     color: '#666',
     marginTop: 6,
   },
-  labnametext: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#000080',
-    marginTop: 6,
+  cardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardContentWrapper: {
+    flex: 1, // ✅ This ensures text area takes remaining space
+    paddingRight: 8, // ✅ Prevent text from touching the icon
+  },
+  iconButton: {
+    paddingLeft: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
