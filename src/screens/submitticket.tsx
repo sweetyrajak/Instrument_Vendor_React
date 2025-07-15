@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -12,9 +13,11 @@ import {
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../AppNavigator';
-import { Instrument } from './createticket';
+// import { Instrument } from './createticket';
 import { Picker } from '@react-native-picker/picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import DeviceInfo from 'react-native-device-info';
+
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Submit'>;
 
@@ -26,6 +29,10 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
   const [remarks, setRemarks] = useState('');
   const [ticketNo, setTicketNo] = useState('');
   const [loading, setLoading] = useState(false);
+  const currentDate = new Date();
+  const formattedDate = currentDate.toISOString().split('T')[0]; // YYYY-MM-DD
+  const formattedTime = currentDate.toTimeString().split(' ')[0]; // HH:MM:SS
+
 
   useEffect(() => {
     const fetchIssues = async () => {
@@ -87,10 +94,18 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
             const labcode = await AsyncStorage.getItem('lab_code');
             const user_id = await AsyncStorage.getItem('user_id');
 
-            if (!dist_code || !labcode || !user_id) {
+            const now = new Date();
+            const formattedDate = now.toISOString().split('T')[0]; // YYYY-MM-DD
+            const formattedTime = now.toTimeString().split(' ')[0]; // HH:MM:SS
+
+            const deviceName = await DeviceInfo.getDeviceName(); // e.g., "Redmi Note 9 Pro Max"
+            const androidId = await DeviceInfo.getAndroidId();   // e.g., "a1b2c3d4e5f6..."
+
+             if (!dist_code || !labcode || !user_id) {
             Alert.alert('Error', 'Missing user or lab details in storage.');
             return;
             }
+
 
             // Construct parameters
             const params = {
@@ -103,6 +118,10 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
             remarks,
             status: 'Submitted',
             // user_id,
+            date: formattedDate,
+            time: formattedTime,
+            device_name: deviceName,
+            android_id: androidId,
             };
 
             // 🔍 Log all parameters with values to terminal
