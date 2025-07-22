@@ -157,7 +157,7 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
                 fault_description: selectedIssue,
                 remarks,
                 status: 'Submitted',
-                // user_id,
+                user_id,
                 date: formattedDate,
                 time: formattedTime,
                 device_name: deviceName,
