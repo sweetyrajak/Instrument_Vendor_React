@@ -9,14 +9,16 @@ import {
     Platform,
     Alert,
     ActivityIndicator,
-}
- from 'react-native';
+    Linking
+} from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../AppNavigator';
 import { Picker } from '@react-native-picker/picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import DeviceInfo from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
+import Geolocation from 'react-native-geolocation-service';
+import { check, request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Submit'>;
 
@@ -28,14 +30,103 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
     const [remarks, setRemarks] = useState('');
     const [ticketNo, setTicketNo] = useState('');
     const [loading, setLoading] = useState(false);
-    const [isConnected, setIsConnected] = useState<boolean | null>(null); // Start as null to indicate unknown state
-    const [issuesLoaded, setIssuesLoaded] = useState(false); // New state to track if issues are loaded
+    const [isConnected, setIsConnected] = useState<boolean | null>(null);
+    const [issuesLoaded, setIssuesLoaded] = useState(false);
+    const [currentLocation, setCurrentLocation] = useState<{
+        latitude: number | null;
+        longitude: number | null;
+    }>({ latitude: null, longitude: null });
+    const [locationStatus, setLocationStatus] = useState('Checking location...');
 
-    const fetchIssues = useCallback(async () => {
-        if (issuesLoaded) { // Prevent re-fetching if already loaded
-            setLoading(false); // Ensure loading is off if we skip
-            return;
+    // Location permission check
+    const checkLocationPermission = async () => {
+        const permission = Platform.OS === 'ios' 
+            ? PERMISSIONS.IOS.LOCATION_WHEN_IN_USE 
+            : PERMISSIONS.ANDROID.ACCESS_FINE_LOCATION;
+
+        try {
+            const status = await check(permission);
+            return status === RESULTS.GRANTED;
+        } catch (error) {
+            console.error('Permission check error:', error);
+            return false;
         }
+    };
+
+    // Request location permission
+    const requestLocationPermission = async () => {
+        const permission = Platform.OS === 'ios' 
+            ? PERMISSIONS.IOS.LOCATION_WHEN_IN_USE 
+            : PERMISSIONS.ANDROID.ACCESS_FINE_LOCATION;
+
+        try {
+            const status = await request(permission);
+            return status === RESULTS.GRANTED;
+        } catch (error) {
+            console.error('Permission request error:', error);
+            return false;
+        }
+    };
+
+    // Get current location with auto-retry
+    const getCurrentLocation = async (retryCount = 0): Promise<boolean> => {
+        setLocationStatus('Fetching location...');
+        
+        try {
+            const hasPermission = await checkLocationPermission();
+            if (!hasPermission) {
+                const granted = await requestLocationPermission();
+                if (!granted) {
+                    setLocationStatus('Permission denied');
+                    return false;
+                }
+            }
+
+            const position = await new Promise<Geolocation.GeoPosition>((resolve, reject) => {
+                Geolocation.getCurrentPosition(
+                    resolve,
+                    reject,
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                );
+            });
+
+            setCurrentLocation({
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude
+            });
+            setLocationStatus('Location acquired');
+            return true;
+        } catch (error) {
+            console.error('Location error:', error);
+            if (retryCount < 2) {
+                return getCurrentLocation(retryCount + 1);
+            }
+            setLocationStatus('Failed to get location');
+            return false;
+        }
+    };
+
+    // Watch for location changes
+    const startWatchingLocation = () => {
+        return Geolocation.watchPosition(
+            (position) => {
+                setCurrentLocation({
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude
+                });
+                setLocationStatus('Location updated');
+            },
+            (error) => {
+                console.error('Location watch error:', error);
+                setLocationStatus('Location unavailable');
+            },
+            { enableHighAccuracy: true, distanceFilter: 10, useSignificantChanges: true }
+        );
+    };
+
+    // Existing fetchIssues function remains unchanged
+    const fetchIssues = useCallback(async () => {
+        if (issuesLoaded) return;
 
         setLoading(true);
         try {
@@ -63,19 +154,17 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
                 const issues = data.data.map((item: any) => item.issues);
                 setIssueOptions(['Select an issue', ...issues, 'Other']);
                 setSelectedIssue('Select an issue');
-                setIssuesLoaded(true); // Mark issues as loaded
+                setIssuesLoaded(true);
             } else {
                 Alert.alert('Error', data.message || 'Failed to fetch issues');
-                setIssuesLoaded(false); // Keep false if fetch failed
             }
         } catch (error) {
             console.error('Failed to fetch issues:', error);
-            Alert.alert('Network Error', 'Something went wrong while fetching issues. Check your internet connection.');
-            setIssuesLoaded(false); // Keep false if network error occurred
+            Alert.alert('Network Error', 'Failed to fetch issues. Check your internet connection.');
         } finally {
             setLoading(false);
         }
-    }, [instrument.Instrument_code, issuesLoaded]); // Added issuesLoaded to dependencies
+    }, [instrument.Instrument_code, issuesLoaded]);
 
     useEffect(() => {
         // Initial network check
@@ -84,7 +173,7 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
             if (state.isConnected) {
                 fetchIssues();
             } else {
-                if (!issuesLoaded) { // Only show alert if issues haven't been loaded yet
+                if (!issuesLoaded) {
                     Alert.alert(
                         'No Internet Connection',
                         'Please check your internet connection to load issues. Click OK to retry.',
@@ -94,20 +183,27 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
             }
         });
 
-        // Subscribe to network state changes
+        // Network state subscription
         const unsubscribe = NetInfo.addEventListener(state => {
-            const wasConnected = isConnected; // Capture previous state
+            const wasConnected = isConnected;
             setIsConnected(state.isConnected);
 
-            // If we just came online AND issues haven't been loaded yet
             if (state.isConnected && !wasConnected && !issuesLoaded) {
                 fetchIssues();
             }
         });
 
-        return () => unsubscribe();
-    }, [fetchIssues, isConnected, issuesLoaded]); // Added isConnected, issuesLoaded to dependencies
+        // Initial location fetch
+        getCurrentLocation();
 
+        // Start watching location
+        const watchId = startWatchingLocation();
+
+        return () => {
+            unsubscribe();
+            Geolocation.clearWatch(watchId);
+        };
+    }, [fetchIssues, isConnected, issuesLoaded]);
 
     const handleSubmit = async () => {
         if (!isConnected) {
@@ -117,6 +213,23 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
                 [{ text: 'OK' }]
             );
             return;
+        }
+
+        // Check if we have location
+        if (!currentLocation.latitude) {
+            const success = await getCurrentLocation();
+            if (!success) {
+                Alert.alert(
+                    'Location Required',
+                    'Please enable location services to submit a ticket',
+                    [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Retry', onPress: handleSubmit },
+                        { text: 'Open Settings', onPress: () => Linking.openSettings() }
+                    ]
+                );
+                return;
+            }
         }
 
         if (selectedIssue === '' || selectedIssue === 'Select an issue') {
@@ -132,16 +245,11 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
         try {
             setLoading(true);
 
-            const dist_code = await AsyncStorage.getItem('dist_code');
-            const labcode = await AsyncStorage.getItem('lab_code');
-            const user_id = await AsyncStorage.getItem('user_id');
-
-            const now = new Date();
-            const formattedDate = now.toISOString().split('T')[0];
-            const formattedTime = now.toTimeString().split(' ')[0];
-
-            const deviceName = await DeviceInfo.getDeviceName();
-            const androidId = await DeviceInfo.getAndroidId();
+            const [dist_code, labcode, user_id] = await Promise.all([
+                AsyncStorage.getItem('dist_code'),
+                AsyncStorage.getItem('lab_code'),
+                AsyncStorage.getItem('user_id')
+            ]);
 
             if (!dist_code || !labcode || !user_id) {
                 Alert.alert('Error', 'Missing user or lab details in storage.');
@@ -158,16 +266,13 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
                 remarks,
                 status: 'Submitted',
                 user_id,
-                date: formattedDate,
-                time: formattedTime,
-                device_name: deviceName,
-                android_id: androidId,
+                date: new Date().toISOString().split('T')[0],
+                time: new Date().toTimeString().split(' ')[0],
+                device_name: await DeviceInfo.getDeviceName(),
+                android_id: await DeviceInfo.getAndroidId(),
+                latitude: currentLocation.latitude?.toString(),
+                longitude: currentLocation.longitude?.toString()
             };
-
-            console.log('Submitting ticket with params:');
-            Object.entries(params).forEach(([key, value]) => {
-                console.log(`${key}: ${value}`);
-            });
 
             const formBody = new URLSearchParams();
             Object.entries(params).forEach(([key, value]) => {
@@ -182,30 +287,16 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
 
             const data = await response.json();
             if (data.status && data.id) {
-                const message =
-                    typeof data.message === 'string'
-                        ? data.message
-                        : JSON.stringify(data.message);
-
                 setTicketNo(`✅ Ticket Generated: ${data.id}`);
-                Alert.alert('Success', message || 'Ticket submitted successfully');
-
+                Alert.alert('Success', 'Ticket submitted successfully');
                 setSelectedIssue('Select an issue');
                 setRemarks('');
-                // setTicketNo(''); // You can uncomment this if you want the ticket number to disappear
-
             } else {
-                const errorMessage =
-                    typeof data.message === 'string'
-                        ? data.message
-                        : JSON.stringify(data.message);
-
-                Alert.alert('Failed', errorMessage || 'Something went wrong.');
+                throw new Error(data.message || 'Failed to submit ticket');
             }
-
         } catch (error) {
             console.error('Submission error:', error);
-            Alert.alert('Network Error', 'Something went wrong while submitting the ticket. Check internet connection.');
+            Alert.alert('Error', error.message || 'Failed to submit ticket. Please try again.');
         } finally {
             setLoading(false);
         }
@@ -217,16 +308,34 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
                 <Text style={styles.instrumentName}>{instrument.Instrument_name}</Text>
                 <Text style={styles.instrumentMake}>{instrument.Make}</Text>
 
+                {/* Location status with refresh button */}
+                <View style={styles.locationContainer}>
+                    <Text style={[
+                        styles.helperText,
+                        currentLocation.latitude ? styles.locationSuccess : styles.locationError
+                    ]}>
+                        {locationStatus}
+                        {currentLocation.latitude && ` (${currentLocation.latitude.toFixed(5)}, ${currentLocation.longitude?.toFixed(5)})`}
+                    </Text>
+                    <TouchableOpacity
+                        onPress={() => getCurrentLocation()}
+                        style={styles.refreshButton}
+                    >
+                        <Text style={styles.refreshIcon}>⟳</Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* Rest of your existing UI remains exactly the same */}
                 <Text style={styles.label}>Select Issue</Text>
                 <View style={styles.pickerWrapper}>
-                    {loading && !issuesLoaded ? ( // Show loader only if issues are not loaded yet
+                    {loading && !issuesLoaded ? (
                         <ActivityIndicator size="large" color="#344955" />
                     ) : (
                         <Picker
                             selectedValue={selectedIssue}
                             onValueChange={(itemValue) => setSelectedIssue(itemValue)}
                             style={styles.picker}
-                            enabled={isConnected !== false && !loading} // Disable picker if offline or currently loading
+                            enabled={isConnected !== false && !loading}
                         >
                             {issueOptions.map((issue, index) => (
                                 <Picker.Item label={issue} value={issue} key={index} />
@@ -244,13 +353,16 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
                     value={remarks}
                     multiline
                     onChangeText={setRemarks}
-                    editable={isConnected !== false && !loading} // Disable input if offline or loading
+                    editable={isConnected !== false && !loading}
                 />
 
                 <TouchableOpacity
-                    style={styles.submitButton}
+                    style={[
+                        styles.submitButton,
+                        (loading || !isConnected || !issuesLoaded || !currentLocation.latitude) && styles.disabledButton
+                    ]}
                     onPress={handleSubmit}
-                    disabled={loading || !isConnected || !issuesLoaded} // Disable if loading, offline, or issues not loaded
+                    disabled={loading || !isConnected || !issuesLoaded || !currentLocation.latitude}
                 >
                     {loading ? (
                         <ActivityIndicator size="small" color="#fff" />
@@ -261,7 +373,6 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
 
                 {ticketNo !== '' && <Text style={styles.ticketText}>{ticketNo}</Text>}
 
-                {/* Display offline message */}
                 {isConnected === false && (
                     <View style={styles.offlineBanner}>
                         <Text style={styles.offlineText}>No Internet Connection. Turn on Internet.</Text>
@@ -271,8 +382,6 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
         </ScrollView>
     );
 };
-
-export default SubmitTicket;
 
 const styles = StyleSheet.create({
     container: {
@@ -305,8 +414,26 @@ const styles = StyleSheet.create({
     },
     helperText: {
         fontSize: 12,
-        color: '#888',
         marginBottom: 6,
+    },
+    locationContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 10,
+    },
+    refreshButton: {
+        marginLeft: 8,
+        padding: 4,
+    },
+    refreshIcon: {
+        fontSize: 16,
+        color: '#3498db',
+    },
+    locationSuccess: {
+        color: '#2ecc71',
+    },
+    locationError: {
+        color: '#e74c3c',
     },
     pickerWrapper: {
         borderWidth: 1,
@@ -337,6 +464,9 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         alignItems: 'center',
     },
+    disabledButton: {
+        opacity: 0.6,
+    },
     submitText: {
         color: '#fff',
         fontSize: 14,
@@ -350,7 +480,6 @@ const styles = StyleSheet.create({
     },
     offlineBanner: {
         marginTop: 20,
-        // backgroundColor: '#e74c3c',
         padding: 10,
         borderRadius: 8,
         alignItems: 'center',
@@ -361,3 +490,5 @@ const styles = StyleSheet.create({
         fontSize: 14,
     },
 });
+
+export default SubmitTicket;

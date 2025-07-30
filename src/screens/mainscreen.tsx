@@ -225,6 +225,15 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
           onPress={() => navigation.navigate('Create')}
         >
           <Text style={styles.RaiseTicketText}>Raise Ticket</Text>
+           
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.RaiseTicketBtn}
+          onPress={() => navigation.navigate('Location')}
+        >
+          <Text style={styles.RaiseTicketText}>Test</Text>
+           
         </TouchableOpacity>
 
         {/* Instrument List */}

@@ -6,6 +6,7 @@ import LoginScreen from './screens/loginscreen';
 import MainScreen from './screens/mainscreen';
 import CreateTicket from './screens/createticket';
 import SubmitTicket from './screens/submitticket';
+import LocationScreen from './screens/LocationScreen';
 import type { Instrument } from './screens/createticket'; // ✅ Import type
 
 export type RootStackParamList = {
@@ -14,6 +15,7 @@ export type RootStackParamList = {
   Main: undefined;
   Create: undefined;
   Submit: { instrument: Instrument }; // ✅ Now this works
+  Location: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -27,6 +29,8 @@ const AppNavigator = () => {
         <Stack.Screen name="Main" component={MainScreen} />
         <Stack.Screen name="Create" component={CreateTicket} />
         <Stack.Screen name="Submit" component={SubmitTicket} />
+        <Stack.Screen name="Location" component={LocationScreen} />
+
       </Stack.Navigator>
     </NavigationContainer>
   );

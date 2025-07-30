@@ -3,9 +3,8 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 react {
-  autolinkLibrariesWithApp()
+    autolinkLibrariesWithApp()
 }
-
 
 def enableProguardInReleaseBuilds = false
 
@@ -44,6 +43,25 @@ android {
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
     }
+
+    // ⭐ ADD THIS BLOCK ⭐
+    configurations.all {
+        resolutionStrategy {
+            // This is crucial for resolving conflicts for Google Play Services.
+            // Ensure all versions are consistent.
+            // These versions are explicitly those required by play-services-location:21.0.1
+            force 'com.google.android.gms:play-services-location:21.0.1'
+            force 'com.google.android.gms:play-services-base:18.1.0'
+            force 'com.google.android.gms:play-services-basement:18.1.0'
+            force 'com.google.android.gms:play-services-tasks:18.0.2'
+
+            // Also, consider adding rules for any other com.google.android.gms or androidx
+            // dependencies if your full `dependency_tree.txt` shows inconsistencies.
+            // Example if you see multiple appcompat versions:
+            // force 'androidx.appcompat:appcompat:1.7.0'
+            // force 'androidx.core:core-ktx:1.13.1'
+        }
+    }
 }
 
 dependencies {
@@ -55,6 +73,14 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // You might also explicitly add play-services-location here if it's not
+    // being brought in as a transitive dependency reliably, though the
+    // `resolutionStrategy` is usually sufficient for conflicts.
+    implementation 'com.google.android.gms:play-services-location:21.0.1' // Optional, but can sometimes help
+
+    // Also, ensure your react-native-geolocation-service is properly linked.
+    // With autolinking, it should be handled automatically.
 }
 
 // 👇 This should be the very last line of the file
