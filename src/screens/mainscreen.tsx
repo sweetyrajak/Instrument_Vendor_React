@@ -14,7 +14,7 @@ import { RootStackParamList } from '../AppNavigator';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import axios from 'axios';
 import NetInfo from '@react-native-community/netinfo';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Main'>;
 
@@ -35,6 +35,7 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
   const [dist_code, setDistCode] = useState('');
   const [instruments, setInstruments] = useState<Instrument[]>([]);
   const [loading, setLoading] = useState(false);
+  const [lab_name_stored, setLabNameStored] = useState('');
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -42,11 +43,14 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
       const labname = await AsyncStorage.getItem('name');
       const labCode = await AsyncStorage.getItem('lab_code');
       const distCode = await AsyncStorage.getItem('dist_code');
+      const labNameStored = await AsyncStorage.getItem('lab_name_stored');
+      
 
       setLabName(labname || 'Name');
       setUserName(name || 'UserName');
       setLabCode(labCode || '');
       setDistCode(distCode || '');
+      setLabNameStored(labNameStored || '');
 
       console.log('Lab Code:', labCode);
       console.log('District Code:', distCode);
@@ -121,8 +125,6 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
-
-
   const handleLogout = async () => {
     setTimeout(() => {
       Alert.alert('Logout', 'Are you sure you want to logout?', [
@@ -138,12 +140,12 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
     }, 100);
   };
 
-
   const renderItem = ({ item }: { item: Instrument }) => {
     const { days, color, label } = calculateDays(item.ticket_date);
 
     return (
       <View style={styles.card}>
+        
         <View style={styles.cardHeader}>
           <Text style={styles.cardTitle}>Ticket No.-{item.ticket_no}</Text>
           <Text style={styles.cardDate}>{item.ticket_date}</Text>
@@ -151,52 +153,60 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
 
         <Text style={styles.labnametext}>{lab_name}</Text>
 
+
+  
         <View style={styles.cardContent}>
-          <Text style={styles.cardLabel}>Instrument: {item.instrument_name}</Text>
-          <Text style={styles.cardLabel}>Fault Description:</Text>
-          <Text style={styles.cardValue}>{item.fault_description}</Text>
+          {/* <Text style={styles.cardLabel}>Instrument:</Text> */}
+          <Text style={styles.cardValue}>{item.instrument_name}</Text>
+          <Text style={styles.cardLabel}>Fault:</Text>
+          <Text style={styles.FaultValue}>{item.fault_description}</Text>
         </View>
 
-        {item.status === 'Submitted' && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          
+          {/* Days Count + Label Section */}
+          {item.status === 'Submitted' && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+              <Text
+                style={[
+                  styles.daysCount,
+                  color === 'green'
+                    ? styles.green
+                    : color === 'yellow'
+                      ? styles.yellow
+                      : styles.red,
+                ]}
+              >
+                {days}
+              </Text>
+              <Text style={styles.daysLabel}>{label}</Text>
+            </View>
+          )}
+
+          {/* Status Section */}
+          <View style={styles.cardFooter}>
             <Text
               style={[
-                styles.daysCount,
-                color === 'green'
-                  ? styles.green
-                  : color === 'yellow'
-                    ? styles.yellow
-                    : styles.red,
+                styles.cardStatus,
+                item.status === 'Submitted' ? styles.green : styles.red,
               ]}
             >
-              {days}
+              {item.status}
             </Text>
-            <Text style={styles.daysLabel}>{label}</Text>
           </View>
-        )}
 
-        <View style={styles.cardFooter}>
-          <Text
-            style={[
-              styles.cardStatus,
-              item.status === 'Submitted' ? styles.green : styles.red,
-            ]}
-          >
-            {item.status}
-          </Text>
         </View>
+
       </View>
     );
   };
 
-
-
-
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
       {/* Toolbar */}
       <View style={styles.toolbar}>
-        <Text style={styles.title}>{user_name}</Text>
+        {/* <Text style={styles.title}>{lab_name}</Text> */}
+        <Text style={styles.title}>Instruments</Text>
 
         <View style={styles.toolbarRight}>
           <TouchableOpacity onPress={() => fetchInstrumentList(lab_code, dist_code)}>
@@ -220,6 +230,9 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Body */}
       <View style={styles.content}>
+
+        <Text style={styles.labNameDisplay}>{lab_name_stored}</Text>
+
         <TouchableOpacity
           style={styles.RaiseTicketBtn}
           onPress={() => navigation.navigate('Create')}
@@ -228,13 +241,13 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
            
         </TouchableOpacity>
 
-        <TouchableOpacity
+        {/* <TouchableOpacity
           style={styles.RaiseTicketBtn}
           onPress={() => navigation.navigate('Location')}
         >
           <Text style={styles.RaiseTicketText}>Test</Text>
            
-        </TouchableOpacity>
+        </TouchableOpacity> */}
 
         {/* Instrument List */}
         {loading ? (
@@ -250,13 +263,17 @@ const MainScreen: React.FC<Props> = ({ navigation }) => {
           <Text style={{ marginTop: 20, textAlign: 'center' }}>No instrument data available.</Text>
         )}
       </View>
-    </View>
+    </SafeAreaView>
   );
 };
 
 export default MainScreen;
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+  },
+
   container: {
     flex: 1,
   },
@@ -280,15 +297,26 @@ const styles = StyleSheet.create({
     color: '#232F34',
   },
   title: {
-    fontSize: 14,
+    fontSize: 20,
     color: '#ffffff',
+  },
+  labNameDisplay: {
+    fontSize: 18,
+    color: '#000000',
+    backgroundColor: '#d6edffff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 8,
+    borderRadius: 6,
+    marginBottom: 10,
+    fontWeight: '500',
   },
   content: {
     padding: 12,
     flex: 1,
   },
   RaiseTicketBtn: {
-    backgroundColor: '#344955',
+    backgroundColor: '#349b2aff',
     paddingVertical: 5,
     paddingHorizontal: 10,
     borderRadius: 5,
@@ -359,15 +387,20 @@ const styles = StyleSheet.create({
   },
 
   cardLabel: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 15,
     color: '#666',
+    fontWeight: '500',
     marginTop: 6,
   },
 
   cardValue: {
-    fontSize: 14,
-    color: '#232F34',
+    fontSize: 18,
+    color: '#000000',
+  },
+
+  FaultValue: {
+    fontSize: 16,
+    color: '#141b65ff',
   },
 
   cardFooter: {
@@ -391,8 +424,8 @@ const styles = StyleSheet.create({
   },
 
   red: {
-    backgroundColor: '#fdecea',
-    color: '#c62828',
+    backgroundColor: '#d7210dff',
+    color: '#ffffffff',
   },
 
   labnametext: {

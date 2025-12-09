@@ -19,6 +19,8 @@ import DeviceInfo from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
 import Geolocation from 'react-native-geolocation-service';
 import { check, request, PERMISSIONS, RESULTS } from 'react-native-permissions';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Submit'>;
 
@@ -303,6 +305,13 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
     };
 
     return (
+        
+    
+        <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+            {/* Toolbar */}
+            <View style={styles.toolbar}>
+            <Text style={styles.title}>Instruments Details</Text>
+            </View>
         <ScrollView contentContainerStyle={styles.container}>
             <View style={styles.innerWrapper}>
                 <Text style={styles.instrumentName}>{instrument.Instrument_name}</Text>
@@ -380,10 +389,14 @@ const SubmitTicket: React.FC<Props> = ({ route }) => {
                 )}
             </View>
         </ScrollView>
+        </SafeAreaView>
     );
 };
 
 const styles = StyleSheet.create({
+    safeArea: {
+    flex: 1,
+  },
     container: {
         flexGrow: 1,
         backgroundColor: '#f0f2f5',
@@ -458,7 +471,7 @@ const styles = StyleSheet.create({
         minHeight: 90,
     },
     submitButton: {
-        backgroundColor: '#344955',
+        backgroundColor: '#f9AA33',
         paddingVertical: 14,
         marginTop: 24,
         borderRadius: 8,
@@ -468,8 +481,9 @@ const styles = StyleSheet.create({
         opacity: 0.6,
     },
     submitText: {
-        color: '#fff',
-        fontSize: 14,
+        color: '#ffffffff',
+        fontSize: 16,
+        fontWeight: 'bold',
     },
     ticketText: {
         marginTop: 24,
@@ -489,6 +503,19 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         fontSize: 14,
     },
+    title: {
+    fontSize: 18,
+    color: '#ffffff',
+    },
+    toolbar: {
+    flexDirection: 'row',
+    backgroundColor: '#344955',
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    elevation: 4,
+  },
+
 });
 
 export default SubmitTicket;

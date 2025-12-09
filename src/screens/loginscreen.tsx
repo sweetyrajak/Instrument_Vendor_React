@@ -13,6 +13,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../AppNavigator';
+import { Image } from 'react-native';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
@@ -23,6 +25,8 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const [showCustomAlert, setShowCustomAlert] = useState(false);
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
 
   useEffect(() => {
     const checkLoginStatus = async () => {
@@ -85,6 +89,7 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
           ['is_active', userData.is_active || ''],
           ['user_name', userData.user_name || ''],
           ['dist_code', String(userData.dist_code || '')],
+          ['lab_name_stored', userData.lab_name || ''],
           ['login_flag', 'true'],
         ]);
 
@@ -116,23 +121,51 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Login</Text>
+      <View style={styles.containerMain}>
 
-      <TextInput
-        placeholder="Email"
-        style={styles.input}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
+        <Image source={require('../../assets/images/phed.png')} style={styles.logo} />
+        
+        <View style={styles.emailContainer}>
+          <TextInput
+            placeholder="Email"
+            style={styles.emailInput}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
 
-      <TextInput
-        placeholder="Password"
-        style={styles.input}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
+          <Ionicons
+            name="mail"
+            size={20}
+            color="#000080"
+            style={{ marginRight: 8 }}
+          />
+        </View>
+
+
+
+        <View style={styles.passwordContainer}>
+          <TextInput
+            placeholder="Password"
+            style={styles.passwordInput}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry={!showPassword}
+          />
+
+          <TouchableOpacity
+            onPress={() => setShowPassword(!showPassword)}
+            style={styles.eyeIcon}
+          >
+            <Ionicons
+              name={showPassword ? 'eye-off' : 'eye'}
+              size={22}
+              color="#000080"
+            />
+          </TouchableOpacity>
+        </View>
+
 
       <View style={styles.loginBtn}>
         <Button title="Login" onPress={handleLogin} color="#f9AA33" />
@@ -153,6 +186,7 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </View>
       </Modal>
+      </View>
     </View>
   );
 };
@@ -160,15 +194,41 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
 export default LoginScreen;
 
 const styles = StyleSheet.create({
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  container: { flex: 1, justifyContent: 'center', padding: 20 },
-  title: { fontSize: 24, textAlign: 'center', marginBottom: 30 },
+  centered: { 
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center' },
+  container: { 
+    flex: 1, 
+    justifyContent: 'center', 
+    paddingLeft: 20, 
+    paddingRight: 20, 
+    paddingTop: 50, 
+    paddingBottom: 100, 
+    backgroundColor: '#344955'},
+  containerMain: { 
+    flex: 1, 
+    padding: 20, 
+    backgroundColor: '#ffffff', 
+    borderRadius: 12
+},
+  title: { 
+    fontSize: 26, 
+    textAlign: 'center', 
+    marginBottom: 10, 
+    color: '#ffffff', 
+    paddingTop: 20, 
+    textTransform: 'uppercase', 
+    fontWeight: 'bold' },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: '#000080',
     borderRadius: 6,
     padding: 10,
     marginBottom: 15,
+    color: '#068025ff',
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   loginBtn: {
     borderRadius: 8,
@@ -213,4 +273,43 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
+  logo: { width: 110, height: 110, resizeMode: 'contain', alignSelf:'center', marginBottom:80, marginTop:10 },
+  passwordContainer: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  borderWidth: 1,
+  borderColor: '#000080',
+  borderRadius: 6,
+  marginBottom: 15,
+  paddingRight: 10,
+},
+
+passwordInput: {
+  flex: 1,
+  padding: 10,
+  color: '#007200ff',
+  fontSize: 14,
+},
+
+eyeIcon: {
+  padding: 4,
+},
+emailContainer: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  borderWidth: 1,
+  borderColor: '#000080',
+  borderRadius: 6,
+  marginBottom: 15,
+  paddingHorizontal: 5,
+},
+
+emailInput: {
+  flex: 1,
+  padding: 10,
+  color: '#007200ff',
+  fontSize: 14,
+},
+
+
 });

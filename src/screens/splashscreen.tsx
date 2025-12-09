@@ -30,7 +30,7 @@ const SplashScreen: React.FC<Props> = ({ navigation }) => {
 export default SplashScreen;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' },
-  logo: { width: 150, height: 150, marginBottom: 20, resizeMode: 'contain' },
+  container: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#E0FFFF' },
+  logo: { width: 300, height: 300, marginBottom: 20, resizeMode: 'contain' },
   title: { fontSize: 24, fontWeight: 'bold', marginBottom: 20 },
 });

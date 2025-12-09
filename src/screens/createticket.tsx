@@ -6,7 +6,7 @@ import { RootStackParamList } from '../AppNavigator';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import axios from 'axios';
 import NetInfo from '@react-native-community/netinfo';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Create'>;
 
@@ -155,11 +155,8 @@ const renderItem = ({ item }: { item: Instrument }) => {
   );
 };
 
-
-
-
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
       {/* Toolbar */}
       <View style={styles.toolbar}>
         <Text style={styles.title}>Select Instruments</Text>
@@ -189,13 +186,16 @@ const renderItem = ({ item }: { item: Instrument }) => {
           <Text style={{ marginTop: 20, textAlign: 'center' }}>No instrument available.</Text>
         )}
       </View>
-    </View>
+    </SafeAreaView>
   );
 };
 
 export default CreateTicket;
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+  },
   container: {
     flex: 1,
   },
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   title: {
-    fontSize: 14,
+    fontSize: 18,
     color: '#ffffff',
   },
   content: {
